@@ -1756,6 +1756,37 @@ mod quote_tests {
     }
 }
 
+/// Right-to-left text on Windows (#507): DirectWrite lists a right-to-left run's glyphs in reading
+/// order, drawn leftwards from the run's right edge; GPUI's line layout wants them in visual order, as
+/// CoreText gives them (vendor patch windows-rtl). Laid out from the left in reading order, Arabic came
+/// out mirrored, its joining forms facing the wrong way.
+#[cfg(all(test, target_os = "windows"))]
+mod windows_tests {
+    #[test]
+    fn right_to_left_glyphs_in_visual_order() {
+        use gpui::{FontRun, PlatformTextSystem, px};
+        let fonts = gpui_windows::DirectWriteTextSystem::new().unwrap();
+        let font_id = fonts.font_id(&gpui::font("Segoe UI")).unwrap();
+        for text in ["مرحبا بالعالم", "שלום עולם", "تجربة"] {
+            let l = fonts.layout_line(text, px(16.), &[FontRun { font_id, len: text.len() }]);
+            let g: Vec<_> = l.runs.iter().flat_map(|r| r.glyphs.iter()).collect();
+            assert!(!g.is_empty() && l.width > px(0.), "{text}: nothing laid out");
+            assert!(g.windows(2).all(|w| w[0].position.x <= w[1].position.x), "{text}: glyphs not left to right: {g:?}");
+            // the leftmost glyph is the text's last character, the rightmost its first
+            assert_eq!(g.last().unwrap().index, 0, "{text}: the first character isn't on the right: {g:?}");
+            assert!(g[0].index > text.find(' ').unwrap_or(0), "{text}: the last word isn't on the left: {g:?}");
+        }
+        // a Latin line with an Arabic word: the Latin reads left to right, the Arabic inside it right to left
+        let text = "abc عربي def";
+        let l = fonts.layout_line(text, px(16.), &[FontRun { font_id, len: text.len() }]);
+        let g: Vec<_> = l.runs.iter().flat_map(|r| r.glyphs.iter()).collect();
+        assert!(g.windows(2).all(|w| w[0].position.x <= w[1].position.x), "mixed: glyphs not left to right: {g:?}");
+        assert_eq!((g[0].index, g.last().unwrap().index), (0, text.len() - 1), "mixed: Latin out of place: {g:?}");
+        let arabic: Vec<usize> = g.iter().map(|g| g.index).filter(|&i| (4..12).contains(&i)).collect();
+        assert!(arabic.first() > arabic.last(), "mixed: the Arabic word reads left to right: {arabic:?}");
+    }
+}
+
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     /// Rows cut where the board cuts them: the spaces dropped at a break

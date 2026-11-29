@@ -94,6 +94,10 @@ gpui_apple = { path = "vendor/zed/crates/gpui_apple", features = ["font-kit"] }
 gpui_wgpu = { path = "vendor/zed/crates/gpui_wgpu" }
 gpui_linux = { path = "vendor/zed/crates/gpui_linux" }
 
+# editor::text::windows_tests: right-to-left glyph order from DirectWrite (#507).
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+gpui_windows = { path = "vendor/zed/crates/gpui_windows" }
+
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-registry = "0.5"
 # PDF and printing (printing.rs): WebView2, on the same `windows` as GPUI.

@@ -1,0 +1,50 @@
+gpui_windows: DirectWriteTextSystem public, for the app's window-less text tests.
+
+`gpui_apple::AppleTextSystem` is public and the app's editor::text tests shape text with it directly; the
+Windows text system was crate-private, so nothing checked DirectWrite's right-to-left glyph order (0038)
+on a Windows runner. Makes the struct and `new` public and re-exports it, nothing else (#507).
+
+diff --git a/crates/gpui_windows/src/direct_write.rs b/crates/gpui_windows/src/direct_write.rs
+index 56a7c6e06524b546ff9b4a80718b2c73bbe28b35..40e241172da71ab55fde37d5500f15d761576f95 100644
+--- a/crates/gpui_windows/src/direct_write.rs
++++ b/crates/gpui_windows/src/direct_write.rs
+@@ -33,7 +33,9 @@ struct FontInfo {
+     font_collection: IDWriteFontCollection1,
+ }
+ 
+-pub(crate) struct DirectWriteTextSystem {
++// quiet.md: public, as `gpui_apple::AppleTextSystem` is, for the app's window-less
++// text tests (right-to-left glyph order, 0038).
++pub struct DirectWriteTextSystem {
+     components: DirectWriteComponents,
+     state: RwLock<DirectWriteState>,
+ }
+@@ -68,7 +70,7 @@ struct DirectWriteState {
+ }
+ 
+ impl DirectWriteTextSystem {
+-    pub(crate) fn new() -> Result<Self> {
++    pub fn new() -> Result<Self> {
+         let factory: IDWriteFactory5 = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)? };
+         // The `IDWriteInMemoryFontFileLoader` here is supported starting from
+         // Windows 10 Creators Update, which consequently requires the entire
+diff --git a/crates/gpui_windows/src/gpui_windows.rs b/crates/gpui_windows/src/gpui_windows.rs
+index e7a45a034dc235dab7bc49cad209f9cdef143802..5593df6ca7cd4edf0af13393cba4c9170cd46aaf 100644
+--- a/crates/gpui_windows/src/gpui_windows.rs
++++ b/crates/gpui_windows/src/gpui_windows.rs
+@@ -22,7 +22,6 @@ mod wrapper;
+ 
+ pub(crate) use clipboard::*;
+ pub(crate) use destination_list::*;
+-pub(crate) use direct_write::*;
+ pub(crate) use directx_atlas::*;
+ pub(crate) use directx_devices::*;
+ pub(crate) use directx_renderer::*;
+@@ -39,5 +38,7 @@ pub(crate) use window::*;
+ pub(crate) use wrapper::*;
+ 
+ pub use platform::WindowsPlatform;
++// quiet.md: the text system alone, for window-less text tests.
++pub use direct_write::DirectWriteTextSystem;
+ 
+ pub(crate) use windows::Win32::Foundation::HWND;

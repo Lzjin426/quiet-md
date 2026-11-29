@@ -22,7 +22,6 @@ mod wrapper;
 
 pub(crate) use clipboard::*;
 pub(crate) use destination_list::*;
-pub(crate) use direct_write::*;
 pub(crate) use directx_atlas::*;
 pub(crate) use directx_devices::*;
 pub(crate) use directx_renderer::*;
@@ -39,5 +38,7 @@ pub(crate) use window::*;
 pub(crate) use wrapper::*;
 
 pub use platform::WindowsPlatform;
+// quiet.md: the text system alone, for window-less text tests.
+pub use direct_write::DirectWriteTextSystem;
 
 pub(crate) use windows::Win32::Foundation::HWND;
