@@ -116,7 +116,7 @@ The 19 project-drawn icons in this folder (MIT; `diamond`, the board's diamond t
 | File | Nucleo UI Outline 18 icon |
 |---|---|
 | `alarm-clock.svg` | AlarmClock |
-| `ask-agent.svg` | MessageSparkle (the agent panel's 问 Codex) |
+| `ask-agent.svg` | PaperPlane (the agent panel's 问 Codex: sent to the conversation) |
 | `braces.svg` | BracketsCurly |
 | `button.svg` | Button |
 | `columns-2.svg` | GridLayoutCols |
@@ -142,7 +142,7 @@ The 19 project-drawn icons in this folder (MIT; `diamond`, the board's diamond t
 | `todo.svg` | CheckboxChecked |
 | `type.svg` | Text |
 
-26 files, each a different Nucleo icon, 16 of them found nowhere else in the project (AlarmClock, BracketsCurly, Button, CheckboxChecked, GridLayoutCols, Heading4, Heading5, Heading6, Link, ListTree, MessagePen, MessageSparkle, Paperclip, Stopwatch, Table, Text); the other ten (Palette2, FileContent, Heading1–3, Image, BulletList, OrderedList, Quote, MathFunction) are already in `assets/icons/`. With them the project uses 89 distinct Nucleo icons of the 100 its licence allows.
+26 files, each a different Nucleo icon, 16 of them found nowhere else in the project (AlarmClock, BracketsCurly, Button, CheckboxChecked, GridLayoutCols, Heading4, Heading5, Heading6, Link, ListTree, MessagePen, PaperPlane, Paperclip, Stopwatch, Table, Text); the other ten (Palette2, FileContent, Heading1–3, Image, BulletList, OrderedList, Quote, MathFunction) are already in `assets/icons/`. With them the project uses 89 distinct Nucleo icons of the 100 its licence allows.
 
 | File | Lucide icon |
 |---|---|
