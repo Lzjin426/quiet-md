@@ -270,6 +270,7 @@ impl R<'_> {
             show_caret: caret_here && self.focused && self.ed.caret_visible && !self.ed.read_only,
             highlight: None,
             found: if self.ghost { vec![] } else { self.ed.find_hits(id) },
+            comments: if self.ghost { vec![] } else { self.ed.comment_hits(text) },
             eq_counter: self.eqnos.get(&id).copied().unwrap_or(0),
             button_edit: if self.ghost { None } else { self.ed.button_preview(id) },
             scroll: None,
@@ -1823,7 +1824,8 @@ impl Editor {
                     ed.end_block_drag(Some(ev.position), window, cx);
                     ed.button_release(ev.position, cx);
                     ed.gap_release(ev.position, window, cx);
-                    ed.end_drag(Some(ev.position), cx)
+                    ed.end_drag(Some(ev.position), cx);
+                    ed.comment_click(cx)
                 }),
             );
         self.register_actions(root, cx)

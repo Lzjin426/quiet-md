@@ -84,7 +84,7 @@ pub(crate) fn date_ms(ms: u64) -> String { date(ms / 1000) }
 
 pub fn rev_of(bytes: &[u8]) -> String { sha1_smol::Sha1::from(bytes).digest().to_string()[..12].to_string() }
 
-fn date(secs: u64) -> String { let (y, m, d, h, mi) = fdl_core::time::civil(secs); format!("{y:04}-{m:02}-{d:02} {h:02}:{mi:02}") }
+pub(crate) fn date(secs: u64) -> String { let (y, m, d, h, mi) = fdl_core::time::civil(secs); format!("{y:04}-{m:02}-{d:02} {h:02}:{mi:02}") }
 
 fn kind_of(e: &Entry) -> &'static str {
     if e.meta.folder.is_some() { return "folder"; }

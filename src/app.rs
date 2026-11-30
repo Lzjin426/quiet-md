@@ -448,6 +448,8 @@ pub struct Workspace {
     pub doc_info: Option<DocInfo>,
     /// 版本历史 drawer, open for `HistoryView::id`.
     pub history: Option<crate::history::HistoryView>,
+    /// 评论: the open document's, and their panel (`comments.rs`).
+    pub(crate) comments: crate::comments::CommentsState,
     /// A snapshot is on screen: the editor state to put back, and which one.
     pub preview: Option<crate::history::Preview>,
     /// 命名版本: the row's name being typed.
@@ -769,6 +771,7 @@ impl Workspace {
             doc_sub_bounds: Rc::new(Cell::new(None)),
             doc_info: None,
             history: None,
+            comments: Default::default(),
             preview: None,
             version_rename: None,
             synced_note_generation: 0,
@@ -1130,6 +1133,8 @@ impl Workspace {
                 this.sync_peers(cx, &this.entries, Some(&this.trash));
                 cx.notify();
             }
+            EditorEvent::NewComment => this.new_comment(window, cx),
+            EditorEvent::OpenComment(t) => this.open_comment(t, window, cx),
             EditorEvent::NoteSaved(n) => {
                 if let Some(e) = this.entries.edit().iter_mut().find(|e| e.id == n.id) {
                     (e.title, e.icon, e.body) = (n.title.clone(), n.icon.clone(), n.body.clone());
@@ -1169,6 +1174,8 @@ impl Workspace {
         // Web images pasted earlier whose download landed after it closed (#220).
         if let Some(e) = self.editor.clone() { e.update(cx, |e, cx| e.adopt_remote(cx)); }
         crate::quick_note::used(id, cx);
+        // 评论: this document's, their anchors on its text.
+        self.comments_opened(window, cx);
         self.reveal_in_tree(id);
         self.sync_sub_pages(cx);
         self.status = SaveStatus::Idle;
@@ -1707,6 +1714,8 @@ impl Workspace {
                 self.status = SaveStatus::Saved;
                 self.unsaved = false;
                 self.sort();
+                // 评论: their anchors as the saved text has them.
+                self.comments_after_save(cx);
             }
             Err(e) => self.status = SaveStatus::Failed(crate::localized_format!("保存失败：{}", "Could not save: {}", crate::settings::diagnostic(&e.to_string()))),
         }
@@ -2184,6 +2193,7 @@ impl Render for Workspace {
         let doc_menu = self.render_doc_menu(window, cx);
         let doc_info = self.render_doc_info(cx);
         let history = self.render_history(cx);
+        let comments = self.render_comments(window, cx);
         // a dialog holds the keyboard while open (Esc and ↩ go to it, not to the editor behind)
         self.dialog_focus.sync(self.export_md.is_some() || self.doc_info.is_some() || self.import_apps.is_some(), window, cx);
         let confirm = self.render_confirm(cx);
@@ -2260,7 +2270,8 @@ impl Render for Workspace {
                 .on_drop(cx.listener(|w, paths: &ExternalPaths, window, cx| w.file_dropped(paths, window, cx))))
             .children(file_drop)
             .children(load_layer)
-            .children(history);
+            .children(history)
+            .children(comments);
         div()
             .id("workspace")
             .key_context("Workspace")

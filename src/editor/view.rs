@@ -51,6 +51,10 @@ pub enum EditorEvent {
     LibraryChanged,
     /// A note edited in a 数据库's record panel was saved: its row follows.
     NoteSaved(Box<crate::table::NoteSaved>),
+    /// 评论 on the selection (toolbar, ⌘⌥M).
+    NewComment,
+    /// A click in commented text: that thread in the panel.
+    OpenComment(String),
 }
 
 /// A child page shown by 子页面列表 blocks.
@@ -329,6 +333,8 @@ pub struct Editor {
     /// The 版本历史 drawer is open: Esc closes it (the window's capture
     /// handler never sees Esc — the editor's key binding takes it first).
     pub history_drawer: bool,
+    /// 评论: what is drawn of them (`comments.rs`).
+    pub comment_look: super::comments::CommentLook,
     /// Blocks this snapshot added or rewrote, tinted while 显示改动 is on.
     pub diff_marks: Option<std::collections::HashMap<BlockId, fdl_core::changes::Change>>,
     /// The 文档信息 row under the title.
@@ -559,6 +565,7 @@ impl Editor {
             ro_doc: None,
             preview: false,
             history_drawer: false,
+            comment_look: Default::default(),
             diff_marks: None,
             info: Default::default(),
             restore_top: None,
@@ -2304,6 +2311,12 @@ impl Editor {
         }
     }
 
+    fn on_add_comment(&mut self, _: &k::AddComment, window: &mut Window, cx: &mut Context<Self>) {
+        if self.guard(window, cx) {
+            self.comment_selection(cx);
+        }
+    }
+
     fn on_link(&mut self, _: &k::Link, window: &mut Window, cx: &mut Context<Self>) {
         if self.guard(window, cx) {
             self.link_from_selection(window, cx);
@@ -2490,6 +2503,7 @@ impl Editor {
             .on_action(guard(cx, Self::on_underline))
             .on_action(guard(cx, Self::on_strike))
             .on_action(guard(cx, Self::on_inline_code))
+            .on_action(guard(cx, Self::on_add_comment))
             .on_action(guard(cx, Self::on_link))
             .on_action(guard(cx, Self::on_apply_last_color))
             .on_action(guard(cx, Self::on_insert_reminder))

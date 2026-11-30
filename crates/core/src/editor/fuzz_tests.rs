@@ -121,7 +121,7 @@ fn step(c: &mut Core, rng: &mut Rng) -> String {
     }
     let us = c.units();
     let any = |rng: &mut Rng| rng.pick(&us).id;
-    match rng.below(27) {
+    match rng.below(28) {
         0..=2 => {
             let s = *rng.pick(TEXTS);
             c.insert_text(s);
@@ -269,6 +269,12 @@ fn step(c: &mut Core, rng: &mut Rng) -> String {
             }
             random_selection(c, rng);
             format!("equation_on_leave({d:?}) = {}", c.equation_on_leave())
+        }
+        // 评论 on the selection, or one taken off again.
+        27 if rng.chance(50) => {
+            let id = *rng.pick(&["t-a", "t-b"]);
+            if rng.chance(25) { c.drop_comment(id); return format!("drop_comment({id})") }
+            format!("add_comment({id}) = {}", c.add_comment(id))
         }
         _ => {
             c.trailing_line();

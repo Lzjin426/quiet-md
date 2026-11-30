@@ -145,6 +145,8 @@
 | 文档菜单 | 下载 › PDF、打印 | 缺（大：`html.rs`、`printing` 在界面 crate，依赖 WebView） |
 | 文档菜单 | 文档信息（字数、创建时间、位置） | 部分：`outline` 有大小和 rev，`ls` 有修改时间；缺字数和磁盘路径（小） |
 | 文档菜单 | 版本历史：看、比较、恢复 | 已有 `quiet history`、`quiet restore` |
+| 评论 | 看线程、回复、解决 / 重新打开、删除 / 恢复 | 本次补上（2026-11-30，评论）`quiet comment list\|read\|reply\|resolve\|delete\|restore`；Agent 回复时由 `QUIET_COMMENT_RUN` 署名，见 COMMENTS.md |
+| 评论 | 选中文字新建评论、@ Agent | 只属于界面（锚点来自编辑器里的选区） |
 | 版本历史 | 保存当前版本、给版本命名、另存副本、删除版本 | 缺（小：`save_version_now`、`set_version_label`、`version_document`、`delete_version`） |
 | 文档菜单 | 查找和替换 | 部分：`blocks --grep` 加 `set`/`replace`，或 `quiet run`；缺整篇替换命令（中） |
 | 文档菜单 | 页宽、阅读/编辑模式、打字机、段落聚焦、专注、置顶窗口、显示引用列表、快捷键 | 只属于界面（引用列表的内容 `quiet links` 能看到） |
