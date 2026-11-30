@@ -13,6 +13,7 @@ mod js;
 mod library;
 mod mcp;
 mod output;
+mod panel;
 mod session;
 mod table_schema;
 mod tables;
