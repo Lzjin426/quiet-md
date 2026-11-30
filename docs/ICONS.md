@@ -109,16 +109,18 @@ Checked 2026-11-24 against the official packages `nucleo-ui-outline-18` 1.5.0 an
 
 The 19 project-drawn icons in this folder (MIT; `diamond`, the board's diamond tool, as Nucleo has no diamond outline) are listed in THIRD_PARTY.md; each opens with a comment saying so.
 
-## `assets/editor-icons/`: 170 icons
+## `assets/editor-icons/`: 172 icons
 
-24 are Nucleo UI Outline 18 icons, the block types (the block handle, the slash menu and 转换为) and the colour pickers' `palette`, taken unchanged from `nucleo-ui-outline-18` 1.5.0 on 2026-11-25 and counted against the same licence as `assets/icons/`; with them go the project-drawn `callout`, `divider`, `board` and `doc-table`, drawn to the rules above. 57 come from [Lucide](https://lucide.dev) (ISC, see `assets/editor-icons/LICENSE-lucide`): 51 unchanged and 6 adapted or taken from an earlier Lucide version. The other 89 were drawn by the project and are distributed under MIT; most of the older ones keep Lucide's 24 px grid and 2 px stroke. Lucide checked 2026-11-24 against the shapes in `lucide-react` (several versions up to 1.70).
+26 are Nucleo UI Outline 18 icons, the block types (the block handle, the slash menu and 转换为), the colour pickers' `palette` and the agent panel's two selection buttons, taken unchanged from `nucleo-ui-outline-18` 1.5.0 on 2026-11-25 (the agent ones on 2026-11-30) and counted against the same licence as `assets/icons/`; with them go the project-drawn `callout`, `divider`, `board` and `doc-table`, drawn to the rules above. 57 come from [Lucide](https://lucide.dev) (ISC, see `assets/editor-icons/LICENSE-lucide`): 51 unchanged and 6 adapted or taken from an earlier Lucide version. The other 89 were drawn by the project and are distributed under MIT; most of the older ones keep Lucide's 24 px grid and 2 px stroke. Lucide checked 2026-11-24 against the shapes in `lucide-react` (several versions up to 1.70).
 
 | File | Nucleo UI Outline 18 icon |
 |---|---|
 | `alarm-clock.svg` | AlarmClock |
+| `ask-agent.svg` | MessageSparkle (the agent panel's 问 Codex) |
 | `braces.svg` | BracketsCurly |
 | `button.svg` | Button |
 | `columns-2.svg` | GridLayoutCols |
+| `comment.svg` | MessagePen (the agent panel's 批注) |
 | `file-text.svg` | FileContent |
 | `heading-1.svg` | Heading1 |
 | `heading-2.svg` | Heading2 |
@@ -140,7 +142,7 @@ The 19 project-drawn icons in this folder (MIT; `diamond`, the board's diamond t
 | `todo.svg` | CheckboxChecked |
 | `type.svg` | Text |
 
-24 files, each a different Nucleo icon, 14 of them found nowhere else in the project (AlarmClock, BracketsCurly, Button, CheckboxChecked, GridLayoutCols, Heading4, Heading5, Heading6, Link, ListTree, Paperclip, Stopwatch, Table, Text); the other ten (Palette2, FileContent, Heading1–3, Image, BulletList, OrderedList, Quote, MathFunction) are already in `assets/icons/`. With them the project uses 87 distinct Nucleo icons of the 100 its licence allows.
+26 files, each a different Nucleo icon, 16 of them found nowhere else in the project (AlarmClock, BracketsCurly, Button, CheckboxChecked, GridLayoutCols, Heading4, Heading5, Heading6, Link, ListTree, MessagePen, MessageSparkle, Paperclip, Stopwatch, Table, Text); the other ten (Palette2, FileContent, Heading1–3, Image, BulletList, OrderedList, Quote, MathFunction) are already in `assets/icons/`. With them the project uses 89 distinct Nucleo icons of the 100 its licence allows.
 
 | File | Lucide icon |
 |---|---|

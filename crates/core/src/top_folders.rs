@@ -102,7 +102,15 @@ fn canonical(p: &Path) -> PathBuf { plain(p.fs_canonicalize().unwrap_or_else(|_|
 
 use crate::time::now;
 
+/// The web build in an agent's panel: the top-level folders its server mirrors.
+#[cfg(target_family = "wasm")]
+static WEB_LIST: std::sync::Mutex<Option<Vec<TopFolderEntry>>> = std::sync::Mutex::new(None);
+
 impl TopFolders {
+    /// The web build's top-level folders, in place of its one library in memory (an agent's panel).
+    #[cfg(target_family = "wasm")]
+    pub fn set_web(list: Vec<TopFolderEntry>) { *WEB_LIST.lock().unwrap() = Some(list); }
+
     /// `folders.json`: beside the other things this computer keeps, or where
     /// `QUIET_MD_FOLDERS` says (test runs with several top-level folders, which must not
     /// touch this computer's list).
@@ -137,6 +145,8 @@ impl TopFolders {
             let path = PathBuf::from(home);
             return (vec![TopFolderEntry { key: crate::store::library_key(&path), path, bookmark: None, added: 0 }], true);
         }
+        #[cfg(target_family = "wasm")]
+        if let Some(v) = WEB_LIST.lock().unwrap().clone() { return (v, true); }
         if cfg!(target_family = "wasm") {
             let path = Store::default_dir();
             return (vec![TopFolderEntry { key: crate::store::library_key(&path), path, bookmark: None, added: 0 }], true);
