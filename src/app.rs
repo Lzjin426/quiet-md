@@ -1993,7 +1993,7 @@ impl Workspace {
         // Too narrow for the path: it folds into one "…" (the path on hover),
         // and the title keeps the room. Left: the sidebar's buttons when it is
         // closed; right: the three actions.
-        let left = if self.sidebar_open { 18. } else { theme::TRAFFIC_LIGHTS_W + 4. + 28. + 4. + 28. + 25. };
+        let left = if self.sidebar_open { 18. } else { theme::traffic_lights_w() + 4. + 28. + 4. + 28. + 25. };
         let room = pane_w - left - crate::ui::header_right_inset() - 3. * HEADER_ACTIONS_H - 8. - 16.;
         if room < 360. && !crumbs.is_empty() {
             let path: Vec<crate::folders::Crumb> = [(start.clone(), top_target.clone())].into_iter()
@@ -2010,7 +2010,7 @@ impl Workspace {
             .items_center()
             .pr(px(crate::ui::header_right_inset()))
             // Clear of the traffic lights, which sit over the note when the sidebar is closed.
-            .pl(if self.sidebar_open { px(18.) } else { px(theme::TRAFFIC_LIGHTS_W) })
+            .pl(if self.sidebar_open { px(18.) } else { px(theme::traffic_lights_w()) })
             .title_bar()
             .when(!self.sidebar_open, |d| {
                 d.child(

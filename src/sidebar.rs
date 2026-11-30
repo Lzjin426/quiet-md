@@ -119,7 +119,7 @@ impl Workspace {
             .flex_none()
             .flex()
             .items_center()
-            .pl(px(theme::TRAFFIC_LIGHTS_W))
+            .pl(px(theme::traffic_lights_w()))
             .pr(px(SB_X + 4.))
             .title_bar()
             .child(div().flex_1())

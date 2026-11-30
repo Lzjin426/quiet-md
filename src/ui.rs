@@ -522,11 +522,16 @@ thread_local! {
     static CAPS: RefCell<std::collections::HashMap<(FontId, u32), Pixels>> = RefCell::new(std::collections::HashMap::new());
 }
 
-/// The capitals' height from an "H" (the font's own cap height where it has none).
+/// The capitals' height from an "H" (the font's own cap height where it has none). cosmic-text
+/// (Linux, the web) answers `typographic_bounds` with the glyph's advance, a line tall (Inter at
+/// 14px: 16.9 against a 10.2 cap), which pushed the header's text 3px down; there the font's own
+/// cap height is read instead.
 fn cap_height(ts: &WindowTextSystem, id: FontId, size: Pixels) -> Pixels {
     let key = (id, f32::from(size).to_bits());
     if let Some(c) = CAPS.with(|m| m.borrow().get(&key).copied()) { return c }
-    let c = ts.typographic_bounds(id, size, 'H').map(|b| b.size.height.abs()).unwrap_or_else(|_| ts.cap_height(id, size));
+    let c = if cfg!(any(target_os = "macos", target_os = "windows")) {
+        ts.typographic_bounds(id, size, 'H').map(|b| b.size.height.abs()).unwrap_or_else(|_| ts.cap_height(id, size))
+    } else { ts.cap_height(id, size) };
     CAPS.with(|m| m.borrow_mut().insert(key, c));
     c
 }

@@ -611,8 +611,14 @@ pub const SIDEBAR_MAX: f32 = 800.0;
 pub const SIDEBAR_MIN_CONTENT: f32 = 540.0;
 /// Left inset of the header controls that sit beside the macOS traffic lights.
 // On PC, 12pt padding + 4pt margin + half the 28pt button aligns with the sidebar icon at 30pt.
-// The web demo is framed as a macOS window, its traffic lights drawn by the page.
-pub const TRAFFIC_LIGHTS_W: f32 = if cfg!(any(target_os = "macos", target_family = "wasm")) { 92.0 } else { 12.0 };
+// The web demo is framed as a macOS window, its traffic lights drawn by the page; embedded in an
+// agent's side panel (`window.QUIET_MD_EMBED`) there are none, and it lines up as on PC.
+pub fn traffic_lights_w() -> f32 {
+    #[cfg(target_family = "wasm")]
+    return if crate::web::embedded() { 12.0 } else { 92.0 };
+    #[cfg(not(target_family = "wasm"))]
+    return if cfg!(target_os = "macos") { 92.0 } else { 12.0 };
+}
 
 /// (font size, line height, margin top, margin bottom) per block.
 pub struct BlockMetrics {
