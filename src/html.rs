@@ -133,10 +133,11 @@ impl Writer<'_> {
         match &b.kind {
             BlockKind::Text => {
                 // A paragraph holding just a display equation.
-                if let Some(src) = lone_equation(&b.text)
-                    && crate::editor::math::is_block(&src)
+                if let Some((src, explicit, numbered)) = lone_equation(&b.text)
+                    && (explicit || crate::editor::math::is_block(&src))
                 {
-                    let _ = write!(out, "<div class=\"mathb\">{}</div>", math(&src));
+                    let src = crate::editor::math::render_source(&src, numbered);
+                    let _ = write!(out, "<div class=\"mathb\">{}</div>", math(&src, true));
                 } else {
                     let _ = write!(out, "<div class=\"b\"{align}>{}</div>", inline(&b.text));
                 }
@@ -398,15 +399,18 @@ fn code(lang: &str, text: &str) -> String {
     out
 }
 
-fn lone_equation(t: &RichText) -> Option<String> {
+fn lone_equation(t: &RichText) -> Option<(String, bool, bool)> {
     match t.runs.as_slice() {
-        [run] if t.text == "\u{fffc}" => run.marks.inline.as_ref().and_then(Inline::equation).map(str::to_string),
+        [run] if t.text == "\u{fffc}" => run.marks.inline.as_ref().and_then(|o| {
+            let src = o.equation()?;
+            Some((src.to_string(), o.display_equation().is_some(), matches!(o.kind, InlineKind::DisplayEquation { numbered: true, .. })))
+        }),
         _ => None,
     }
 }
 
-fn math(src: &str) -> String {
-    crate::editor::math::mathml(src).unwrap_or_else(|| format!("<code>{}</code>", esc(src)))
+fn math(src: &str, display: bool) -> String {
+    crate::editor::math::mathml(src, display).unwrap_or_else(|| format!("<code>{}</code>", esc(src)))
 }
 
 fn inline(t: &RichText) -> String {
@@ -417,7 +421,12 @@ fn inline(t: &RichText) -> String {
             Some(Inline { kind: InlineKind::File(f), .. }) => s.chars().map(|_| esc(&f.name)).collect(),
             Some(Inline { kind: InlineKind::Footnote(id), .. }) => s.chars().map(|_| format!("<sup>{}</sup>", esc(id))).collect(),
             Some(obj) => match obj.equation() {
-                Some(src) => s.chars().map(|_| math(src)).collect(),
+                Some(src) => {
+                    let numbered = matches!(obj.kind, InlineKind::DisplayEquation { numbered: true, .. });
+                    let src = crate::editor::math::render_source(src, numbered);
+                    let display = obj.display_equation().is_some() || crate::editor::math::is_block(&src);
+                    s.chars().map(|_| math(&src, display)).collect()
+                }
                 None => {
                     let (text, link) = crate::docxml::raw_summary(&obj.xml);
                     let x = match link.filter(|l| matches!(obj.kind, InlineKind::Button(_)) && crate::paste::link_ok(l)) {

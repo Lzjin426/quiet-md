@@ -457,10 +457,25 @@ fn table_step(c: &mut Core, rng: &mut Rng) -> String {
 /// Inline objects: insert one at the caret, or edit the one under it.
 fn object_step(c: &mut Core, rng: &mut Rng) -> String {
     let p = c.sel.head;
-    match rng.below(6) {
+    match rng.below(8) {
         0 => {
             c.insert_equation(rng.pick(&["x^2", "a<b", ""]));
             "insert_equation".into()
+        }
+        6 => {
+            c.insert_display_equation(rng.pick(&["x^2", "V = I R", ""]));
+            "insert_display_equation".into()
+        }
+        7 => {
+            if rng.chance(50) {
+                let numbered = rng.chance(50);
+                c.set_equation_numbered(p, numbered);
+                format!("set_equation_numbered({p:?}, {numbered})")
+            } else {
+                let display = rng.chance(50);
+                c.set_equation_display(p, display);
+                format!("set_equation_display({p:?}, {display})")
+            }
         }
         1 => {
             c.insert_button(&InlineButton::new(*rng.pick(&[ButtonAction::DuplicatePage, ButtonAction::FollowPage])));

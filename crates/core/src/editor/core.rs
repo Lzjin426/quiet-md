@@ -1099,6 +1099,11 @@ impl Core {
         self.insert_object(InlineKind::Equation(src.to_string()))
     }
 
+    /// Insert a 行间公式 at the caret; returns its position.
+    pub fn insert_display_equation(&mut self, src: &str) -> Option<Pos> {
+        self.insert_object(InlineKind::DisplayEquation { source: src.to_string(), numbered: false })
+    }
+
     /// The selected text as LaTeX source, if it can become an equation (#192):
     /// within one text block (not the title or a code block), not blank, and
     /// free of inline objects. Inline code and links are dropped.
@@ -1178,7 +1183,7 @@ impl Core {
         }
         let keep = self.sel;
         self.sel = Selection::caret(p);
-        if matches!(obj.kind, InlineKind::Equation(_)) {
+        if matches!(obj.kind, InlineKind::Equation(_) | InlineKind::DisplayEquation { .. }) {
             self.checkpoint(EditKind::Equation);
         } else {
             self.checkpoint(EditKind::Other);
@@ -1215,8 +1220,37 @@ impl Core {
     /// Replace the source of the equation at `p` (its editor's live updates
     /// coalesce into one undo step).
     pub fn set_equation_source(&mut self, p: Pos, src: &str) {
-        if self.equation_source(p).is_some() {
-            self.set_object(p, InlineKind::Equation(src.to_string()));
+        let kind = self.object_at(p).and_then(|o| match &o.kind {
+            InlineKind::Equation(_) => Some(InlineKind::Equation(src.to_string())),
+            InlineKind::DisplayEquation { numbered, .. } => Some(InlineKind::DisplayEquation { source: src.to_string(), numbered: *numbered }),
+            _ => None,
+        });
+        if let Some(kind) = kind {
+            self.set_object(p, kind);
+        }
+    }
+
+    /// 行内公式 ↔ 行间公式 (one undo step).
+    pub fn set_equation_display(&mut self, p: Pos, display: bool) {
+        let source = self.object_at(p).and_then(|o| o.equation().map(str::to_string));
+        let numbered = matches!(self.object_at(p).map(|o| &o.kind), Some(InlineKind::DisplayEquation { numbered: true, .. }));
+        if let Some(source) = source {
+            self.break_coalescing();
+            self.set_object(p, if display { InlineKind::DisplayEquation { source, numbered } } else { InlineKind::Equation(source) });
+            self.break_coalescing();
+        }
+    }
+
+    /// A display equation's 自动编号 (one undo step).
+    pub fn set_equation_numbered(&mut self, p: Pos, numbered: bool) {
+        let kind = self.object_at(p).and_then(|o| match &o.kind {
+            InlineKind::DisplayEquation { source, .. } => Some(InlineKind::DisplayEquation { source: source.clone(), numbered }),
+            _ => None,
+        });
+        if let Some(kind) = kind {
+            self.break_coalescing();
+            self.set_object(p, kind);
+            self.break_coalescing();
         }
     }
 
@@ -3226,7 +3260,7 @@ impl Core {
             let inner_end = before.len() - delim.len();
             let Some(open) = before[..inner_end].rfind(delim) else { continue };
             let Some(src) = equation_between(t, open, inner_end, delim) else { continue };
-            self.make_equation(p.block, open..p.offset, open + delim.len(), src);
+            self.make_equation(p.block, open..p.offset, open + delim.len(), src, delim.len() == 2);
             self.sel = Selection::caret(Pos::new(p.block, open + EQUATION.len()));
             return true;
         }
@@ -3299,7 +3333,9 @@ impl Core {
             return false;
         }
         let shrink = range.len() - EQUATION.len();
-        self.make_equation(block, range.clone(), inner, src);
+        // #69 is the `$$` pair's own path (a single `$` converts on its
+        // closing delimiter), so the pair typed first makes a display equation.
+        self.make_equation(block, range.clone(), inner, src, true);
         // The selection stays on the characters it was on.
         for p in [&mut self.sel.anchor, &mut self.sel.head] {
             if p.block == block && p.offset >= range.end { p.offset -= shrink; }
@@ -3310,10 +3346,11 @@ impl Core {
 
     /// `range` of `block` (a `$` pair and what is between, which starts at
     /// `inner`) becomes an equation of `src`, as one undo step.
-    fn make_equation(&mut self, block: BlockId, range: Range<usize>, inner: usize, src: String) {
+    fn make_equation(&mut self, block: BlockId, range: Range<usize>, inner: usize, src: String, display: bool) {
         let t = self.text_of(block).unwrap();
         let mut marks = t.marks_at(inner);
-        marks.inline = Some(crate::docxml::to_inline(InlineKind::Equation(src)));
+        let kind = if display { InlineKind::DisplayEquation { source: src, numbered: false } } else { InlineKind::Equation(src) };
+        marks.inline = Some(crate::docxml::to_inline(kind));
         self.checkpoint(EditKind::Other);
         self.break_coalescing();
         let mut ins = RichText::default();
@@ -4443,6 +4480,60 @@ mod tests {
                 None => assert!(!t.contains(EQUATION), "{typed_text}"),
             }
         }
+    }
+
+    /// `$$…$$` typed on one line makes a display equation; `$…$` stays inline,
+    /// and #69's `$$` typed first makes a display equation too.
+    #[test]
+    fn display_equations_typed() {
+        for (text, display) in [("x $$b$$", true), ("x $b$", false)] {
+            let mut c = doc("<title>T</title><p></p>");
+            let b = id(&c, 1);
+            c.sel = Selection::caret(Pos::new(b, 0));
+            typed(&mut c, text);
+            let t = c.text_of(b).unwrap().text.clone();
+            let at = t.rfind(EQUATION).unwrap();
+            assert_eq!(c.object_at(Pos::new(b, at)).unwrap().display_equation().is_some(), display, "{text}");
+        }
+        let mut c = doc("<title>T</title><p></p>");
+        let b = id(&c, 1);
+        c.sel = Selection::caret(Pos::new(b, 0));
+        typed(&mut c, "ab $$");
+        c.sel = Selection::caret(Pos::new(b, 4));
+        typed(&mut c, "X_t");
+        c.sel = Selection::caret(Pos::new(b, c.text_of(b).unwrap().len()));
+        assert!(c.equation_on_leave());
+        let at = c.text_of(b).unwrap().text.find(EQUATION).unwrap();
+        assert_eq!(c.object_at(Pos::new(b, at)).unwrap().display_equation(), Some(("X_t", false)));
+        c.undo();
+        assert!(!c.text_of(b).unwrap().text.contains(EQUATION));
+    }
+
+    /// 行内 ↔ 行间 and 自动编号, each written as the `<latex>` attributes.
+    #[test]
+    fn equation_display_and_numbering() {
+        let mut c = doc("<title>T</title><p></p>");
+        let b = id(&c, 1);
+        c.sel = Selection::caret(Pos::new(b, 0));
+        let p = c.insert_equation("x^2").unwrap();
+        assert!(c.object_at(p).unwrap().display_equation().is_none());
+        c.set_equation_display(p, true);
+        assert_eq!(c.object_at(p).unwrap().display_equation(), Some(("x^2", false)));
+        assert!(xml(&c).contains("<latex display=\"true\" numbered=\"false\">x^2</latex>"), "{}", xml(&c));
+        c.set_equation_numbered(p, true);
+        assert_eq!(c.object_at(p).unwrap().display_equation(), Some(("x^2", true)));
+        assert!(xml(&c).contains("<latex display=\"true\" numbered=\"true\">x^2</latex>"), "{}", xml(&c));
+        // The source keeps 自动编号 as its editor updates it.
+        c.set_equation_source(p, "y");
+        assert_eq!(c.object_at(p).unwrap().display_equation(), Some(("y", true)));
+        // Back to inline, and undo returns the numbered display equation.
+        c.set_equation_display(p, false);
+        assert_eq!(c.object_at(p).unwrap().kind, InlineKind::Equation("y".into()));
+        c.undo();
+        assert_eq!(c.object_at(p).unwrap().display_equation(), Some(("y", true)));
+        // Non-equations are left alone.
+        c.set_equation_display(Pos::new(TITLE, 0), true);
+        assert_eq!(c.doc.title.text, "T");
     }
 
     /// #69: `$$` (or `$$$$`) typed first, the caret moved between them and the

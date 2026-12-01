@@ -491,6 +491,8 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
     ("恢复默认", "Rétablir par défaut"),
     ("填充颜色", "Couleur de remplissage"),
     ("按 ESC 完成输入", "Appuyez sur Échap pour terminer"),
+    ("行内公式", "Formule en ligne"),
+    ("行间公式", "Formule hors ligne"),
     ("无匹配结果", "Aucune correspondance"),
     ("粗体", "Gras"),
     ("**文本** 空格", "**texte** Espace"),

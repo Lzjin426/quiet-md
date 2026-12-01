@@ -1113,8 +1113,11 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
     let mut runs: Vec<(Md, String)> = vec![];
     let mut display_math = false;
     for (r, m) in t.spans() {
+        // An explicit display equation is a `$$` block even on one line;
+        // a multi-line source keeps its block form too.
+        let explicit = m.inline.as_ref().is_some_and(|o| o.display_equation().is_some());
         let s = match m.inline.as_ref().and_then(Inline::equation) {
-            Some(src) if src.contains('\n') => {
+            Some(src) if explicit || src.contains('\n') => {
                 display_math = true;
                 t.text[r].chars().map(|_| format!("$$\n{src}\n$$")).collect()
             }
@@ -1641,6 +1644,31 @@ mod tests {
         text.push(" after", Marks::default());
         let doc = Document { blocks: vec![Block::new(BlockKind::Text, text)], ..Default::default() };
         assert_eq!(to_markdown(&doc), "before $$\nV = I R\nQ = I^2\n$$ after\n");
+    }
+
+    /// An explicit display equation is a `$$` block even on one line, and a
+    /// paragraph that is one reads back as one.
+    #[test]
+    fn display_equations_are_blocks_in_markdown() {
+        let mut text = RichText::default();
+        text.push(crate::editor::core::EQUATION, Marks { inline: Some(crate::docxml::to_inline(InlineKind::DisplayEquation { source: "E=mc^2".into(), numbered: true })), ..Default::default() });
+        let doc = Document { blocks: vec![Block::new(BlockKind::Text, text)], ..Default::default() };
+        let md = to_markdown(&doc);
+        assert_eq!(md, "$$\nE=mc^2\n$$\n");
+        let back = parse_file(&md, "t", None);
+        let obj = back.blocks[0].text.runs.iter().find_map(|r| r.marks.inline.as_ref()).unwrap();
+        assert_eq!(obj.display_equation(), Some(("E=mc^2", false)));
+        assert_eq!(write_file(&back, "", None), md);
+        // Surrounded by text, the `$$` block is written as before.
+        let mut text = RichText::plain("before ");
+        text.push(crate::editor::core::EQUATION, Marks { inline: Some(crate::docxml::to_inline(InlineKind::DisplayEquation { source: "x".into(), numbered: false })), ..Default::default() });
+        text.push(" after", Marks::default());
+        let doc = Document { blocks: vec![Block::new(BlockKind::Text, text)], ..Default::default() };
+        assert_eq!(to_markdown(&doc), "before $$\nx\n$$ after\n");
+        // Inline equations keep `$…$`.
+        let mut text = RichText::default();
+        text.push(crate::editor::core::EQUATION, Marks { inline: Some(crate::docxml::to_inline(InlineKind::Equation("x".into()))), ..Default::default() });
+        assert_eq!(to_markdown(&Document { blocks: vec![Block::new(BlockKind::Text, text)], ..Default::default() }), "$x$\n");
     }
 
     fn preserved(original: &str, edit: impl FnOnce(&mut Document)) -> String {

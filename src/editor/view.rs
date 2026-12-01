@@ -1116,6 +1116,12 @@ impl Editor {
                     return self.open_equation_editor(p, window, cx);
                 }
             }
+            SlashKind::DisplayFormula => {
+                if let Some(p) = self.core.insert_display_equation("") {
+                    self.changed(window, cx);
+                    return self.open_equation_editor(p, window, cx);
+                }
+            }
             SlashKind::Button => return self.insert_new_button(action, window, cx),
             SlashKind::Reminder => return self.insert_new_reminder(window, cx),
             SlashKind::Divider => {

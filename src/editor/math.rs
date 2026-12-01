@@ -137,6 +137,16 @@ thread_local! {
     static NUMBERS: RefCell<HashMap<String, u32>> = RefCell::new(HashMap::new());
 }
 
+/// The source KaTeX renders: a numbered display equation counts through
+/// KaTeX's own `katexEqnNo` counter, unless its source numbers itself.
+pub fn render_source(src: &str, numbered: bool) -> String {
+    if numbered && !src.contains("\\tag") && numbers_in(src) == 0 {
+        format!("\\begin{{equation}}{src}\\end{{equation}}")
+    } else {
+        src.to_string()
+    }
+}
+
 /// How many `(n)` equation numbers `src` shows (`\begin{equation}`,
 /// numbered `align` rows, ...), for the document-wide `katexEqnNo` counter.
 pub fn numbers_in(src: &str) -> u32 {
@@ -210,9 +220,9 @@ pub fn valid(src: &str) -> bool {
 }
 
 /// The equation as MathML (`<math>…</math>`), for HTML export.
-pub fn mathml(src: &str) -> Option<String> {
+pub fn mathml(src: &str, display: bool) -> Option<String> {
     let mut settings = katex::types::Settings::default();
-    settings.display_mode = is_block(src);
+    settings.display_mode = display;
     settings.output = katex::types::OutputFormat::Mathml;
     settings.throw_on_error = true;
     let expr = format!("\\displaystyle {}", src.trim());

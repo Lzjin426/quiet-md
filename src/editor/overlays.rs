@@ -9,7 +9,7 @@ use super::view::{BlockAct, BlockSub, CtxKind, Editor, Mark, Menu};
 use crate::model::*;
 use crate::feishu_theme::{self as theme, Theme};
 use crate::editor_ui::{TipExt, icon};
-use crate::design::{Button, ButtonSize, Field, FieldSize, MenuItem, MenuLabel, MenuSeparator, Popover, Textarea, color};
+use crate::design::{Button, ButtonSize, Field, FieldSize, MenuItem, MenuLabel, MenuSeparator, Popover, Segment, Segmented, Switch, Textarea, color};
 use crate::design::menu::{LABEL_H, PAD, ROW_H, SEP_H};
 use crate::design::toolbar::{TOOLBAR_H, TOOLBAR_PAD, toolbar_layout};
 use crate::design::{ButtonGroup, ButtonGroupSeparator, Toggle, Toolbar};
@@ -1055,20 +1055,72 @@ impl Editor {
             )
     }
 
-    /// The LaTeX editor under an equation.
-    fn equation_editor(&self, block: BlockId, offset: usize, window: &mut Window, cx: &App) -> Option<AnyElement> {
+    /// The LaTeX editor under an equation: 行内 / 行间, and 自动编号.
+    fn equation_editor(&self, block: BlockId, offset: usize, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let Some(b) = self.cache.borrow().get(&block).and_then(|l| l.equation_bounds(offset)) else {
             // Not laid out yet (just inserted): place it next frame.
             window.request_animation_frame();
             return None;
         };
         let focused = self.eq_field.read(cx).is_focused(window);
+        let p = Pos::new(block, offset);
+        let display = matches!(self.core.object_at(p).map(|o| &o.kind), Some(InlineKind::DisplayEquation { .. }));
+        let numbered = matches!(self.core.object_at(p).map(|o| &o.kind), Some(InlineKind::DisplayEquation { numbered: true, .. }));
         let el = Popover::new("equation-editor")
             .w(px(400.))
             .pt(px(16.))
             .px(px(16.))
             .pb(px(8.))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(
+                div()
+                    .flex().items_center().gap(px(8.)).mb(px(10.)).text_size(px(13.))
+                    .child(
+                        Segmented::new()
+                            .child(
+                                Segment::new("eq-inline", crate::settings::text("行内公式")).selected(!display).on_click(cx.listener(
+                                    move |e, _, window, cx| {
+                                        if display {
+                                            e.core.set_equation_display(p, false);
+                                            e.changed(window, cx);
+                                        }
+                                        let fh = e.eq_field.read(cx).focus_handle(cx);
+                                        window.focus(&fh, cx);
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                            .child(
+                                Segment::new("eq-display", crate::settings::text("行间公式")).selected(display).on_click(cx.listener(
+                                    move |e, _, window, cx| {
+                                        if !display {
+                                            e.core.set_equation_display(p, true);
+                                            e.changed(window, cx);
+                                        }
+                                        let fh = e.eq_field.read(cx).focus_handle(cx);
+                                        window.focus(&fh, cx);
+                                        cx.notify();
+                                    },
+                                )),
+                            ),
+                    )
+                    .when(display, |d| {
+                        d.child(
+                            div()
+                                .id("eq-numbered")
+                                .ml_auto().flex().items_center().gap(px(6.)).cursor_pointer()
+                                .child(crate::settings::text("自动编号"))
+                                .child(Switch::new(numbered))
+                                .on_click(cx.listener(move |e, _, window, cx| {
+                                    e.core.set_equation_numbered(p, !numbered);
+                                    e.changed(window, cx);
+                                    let fh = e.eq_field.read(cx).focus_handle(cx);
+                                    window.focus(&fh, cx);
+                                    cx.notify();
+                                })),
+                        )
+                    }),
+            )
             .child({
                 // A long source scrolls (#516): it was cut off at 500 with no way to its end.
                 let h = crate::design::scroll::handle("equation-input");
