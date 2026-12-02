@@ -47,7 +47,9 @@ fn equation(ix: usize, source: &str, explicit_display: bool, numbered: bool, wid
         let label: SharedString = if empty { crate::settings::text("公式") } else { crate::settings::text("无效公式") }.into();
         let run = TextRun { len: label.len(), font: font(theme::ui_family()), color: Theme::text_caption(), background_color: None, underline: None, strikethrough: None };
         let line = window.text_system().shape_line(label, px(13. * scale), &[run], None);
-        Rc::new(Equation { ix, display: false, advance: f32::from(line.width) + pad * 2., ascent: line.ascent.into(), depth: line.descent.into(), left: pad, body: Body::Invalid(line) })
+        // An explicit display equation keeps its row here too, rejected source or not.
+        Rc::new(Equation { ix, display, advance: if display { width } else { f32::from(line.width) + pad * 2. }, ascent: line.ascent.into(), depth: line.descent.into(),
+            left: if display { ((width - f32::from(line.width)) / 2.).max(pad) } else { pad }, body: Body::Invalid(line) })
     }
 }
 

@@ -1055,7 +1055,10 @@ impl Editor {
             )
     }
 
-    /// The LaTeX editor under an equation: 行内 / 行间, and 自动编号.
+    /// The LaTeX editor under an equation: 行内 / 行间, and 自动编号. A
+    /// Markdown file shows only the source field, as it always did: a save
+    /// cannot keep either (the `$$` block would collapse and `numbered` has
+    /// no Markdown form), so neither is offered there.
     fn equation_editor(&self, block: BlockId, offset: usize, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let Some(b) = self.cache.borrow().get(&block).and_then(|l| l.equation_bounds(offset)) else {
             // Not laid out yet (just inserted): place it next frame.
@@ -1072,55 +1075,57 @@ impl Editor {
             .px(px(16.))
             .pb(px(8.))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
-                div()
-                    .flex().items_center().gap(px(8.)).mb(px(10.)).text_size(px(13.))
-                    .child(
-                        Segmented::new()
-                            .child(
-                                Segment::new("eq-inline", crate::settings::text("行内公式")).selected(!display).on_click(cx.listener(
-                                    move |e, _, window, cx| {
-                                        if display {
-                                            e.core.set_equation_display(p, false);
-                                            e.changed(window, cx);
-                                        }
-                                        let fh = e.eq_field.read(cx).focus_handle(cx);
-                                        window.focus(&fh, cx);
-                                        cx.notify();
-                                    },
-                                )),
-                            )
-                            .child(
-                                Segment::new("eq-display", crate::settings::text("行间公式")).selected(display).on_click(cx.listener(
-                                    move |e, _, window, cx| {
-                                        if !display {
-                                            e.core.set_equation_display(p, true);
-                                            e.changed(window, cx);
-                                        }
-                                        let fh = e.eq_field.read(cx).focus_handle(cx);
-                                        window.focus(&fh, cx);
-                                        cx.notify();
-                                    },
-                                )),
-                            ),
-                    )
-                    .when(display, |d| {
-                        d.child(
-                            div()
-                                .id("eq-numbered")
-                                .ml_auto().flex().items_center().gap(px(6.)).cursor_pointer()
-                                .child(crate::settings::text("自动编号"))
-                                .child(Switch::new(numbered))
-                                .on_click(cx.listener(move |e, _, window, cx| {
-                                    e.core.set_equation_numbered(p, !numbered);
-                                    e.changed(window, cx);
-                                    let fh = e.eq_field.read(cx).focus_handle(cx);
-                                    window.focus(&fh, cx);
-                                    cx.notify();
-                                })),
+            .when(!self.markdown, |pop| {
+                pop.child(
+                    div()
+                        .flex().items_center().gap(px(8.)).mb(px(10.)).text_size(px(13.))
+                        .child(
+                            Segmented::new()
+                                .child(
+                                    Segment::new("eq-inline", crate::settings::text("行内公式")).selected(!display).on_click(cx.listener(
+                                        move |e, _, window, cx| {
+                                            if display {
+                                                e.core.set_equation_display(p, false);
+                                                e.changed(window, cx);
+                                            }
+                                            let fh = e.eq_field.read(cx).focus_handle(cx);
+                                            window.focus(&fh, cx);
+                                            cx.notify();
+                                        },
+                                    )),
+                                )
+                                .child(
+                                    Segment::new("eq-display", crate::settings::text("行间公式")).selected(display).on_click(cx.listener(
+                                        move |e, _, window, cx| {
+                                            if !display {
+                                                e.core.set_equation_display(p, true);
+                                                e.changed(window, cx);
+                                            }
+                                            let fh = e.eq_field.read(cx).focus_handle(cx);
+                                            window.focus(&fh, cx);
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
                         )
-                    }),
-            )
+                        .when(display, |d| {
+                            d.child(
+                                div()
+                                    .id("eq-numbered")
+                                    .ml_auto().flex().items_center().gap(px(6.)).cursor_pointer()
+                                    .child(crate::settings::text("自动编号"))
+                                    .child(Switch::new(numbered))
+                                    .on_click(cx.listener(move |e, _, window, cx| {
+                                        e.core.set_equation_numbered(p, !numbered);
+                                        e.changed(window, cx);
+                                        let fh = e.eq_field.read(cx).focus_handle(cx);
+                                        window.focus(&fh, cx);
+                                        cx.notify();
+                                    })),
+                            )
+                        }),
+                )
+            })
             .child({
                 // A long source scrolls (#516): it was cut off at 500 with no way to its end.
                 let h = crate::design::scroll::handle("equation-input");

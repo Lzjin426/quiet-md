@@ -1121,7 +1121,22 @@ impl Engine<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_block, on_pixels, parse, render_html, snap, FONT_PX};
+    use super::{is_block, numbers_in, on_pixels, parse, render_html, render_source, snap, FONT_PX};
+
+    /// A manual `\tag` numbers itself and does not step the document's own
+    /// counter — LaTeX's rule (a tag overrides a display, it does not consume
+    /// one), so a later automatic number may repeat a tag's text; kept on
+    /// purpose, and a numbered environment's own rows still advance it.
+    #[test]
+    fn tags_number_themselves_without_consuming_the_counter() {
+        assert_eq!(numbers_in("\\begin{equation}x\\end{equation}"), 1);
+        assert_eq!(numbers_in("\\begin{align}a \\\\ b\\end{align}"), 2);
+        assert_eq!(numbers_in("\\begin{align}a \\tag{9} \\\\ b\\end{align}"), 1);
+        assert_eq!(numbers_in("x \\tag{5}"), 0);
+        // A tagged source is never wrapped; a plain numbered one is.
+        assert_eq!(render_source("x \\tag{5}", true), "x \\tag{5}");
+        assert_eq!(render_source("x", true), "\\begin{equation}x\\end{equation}");
+    }
 
     #[test]
     fn block_detection() {

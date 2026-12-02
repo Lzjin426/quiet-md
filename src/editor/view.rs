@@ -657,6 +657,7 @@ impl Editor {
         let generation = self.core.generation;
         let board_at = self.open_board_at();
         self.core = core.clone();
+        self.core.markdown = self.markdown;
         self.core.sel = sel;
         self.core.block_sel = None;
         self.core.cell_sel = None;

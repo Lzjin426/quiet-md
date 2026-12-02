@@ -443,6 +443,15 @@ pub struct Core {
     /// Where the caret last typed between a `$` / `$$` pair (#69): the pair
     /// becomes an equation once the caret leaves it (`equation_on_leave`).
     typed_in_equation: Option<Pos>,
+    /// Where the user's typing just made a `$$`, for `equation_on_leave`: the
+    /// dollar pair typed first is visual (a display equation), a literal
+    /// `$…$` the caret merely passed through is not.
+    typed_dollar_at: Vec<usize>,
+    /// The document is a Markdown file: `$$…$$` typed there stays an inline
+    /// equation, as it always was. A display equation is a DocxXML page's
+    /// object; a Markdown save could not keep its numbering (or, inside a
+    /// table cell, its line).
+    pub markdown: bool,
 }
 
 impl Core {
@@ -468,6 +477,8 @@ impl Core {
             notice: None,
             backspace_to_title: false,
             typed_in_equation: None,
+            typed_dollar_at: Vec::new(),
+            markdown: false,
         }
     }
 
@@ -3260,10 +3271,15 @@ impl Core {
             let inner_end = before.len() - delim.len();
             let Some(open) = before[..inner_end].rfind(delim) else { continue };
             let Some(src) = equation_between(t, open, inner_end, delim) else { continue };
-            self.make_equation(p.block, open..p.offset, open + delim.len(), src, delim.len() == 2);
+            self.typed_dollar_at.clear();
+            self.make_equation(p.block, open..p.offset, open + delim.len(), src, delim.len() == 2 && !self.markdown);
             self.sel = Selection::caret(Pos::new(p.block, open + EQUATION.len()));
             return true;
         }
+        // The second `$` of a pair the user just typed, for #69: `$$` typed
+        // first and the caret moved inside makes a display equation when it
+        // leaves, a literal `$…$` the caret passes through does not.
+        let pushed = (before.ends_with("$$") && self.typed_dollar_at.len() < 8).then_some(p.offset - 2);
         for (delim, set, bounded) in rules {
             if !before.ends_with(delim) {
                 continue;
@@ -3313,6 +3329,7 @@ impl Core {
             return true;
         }
         if equation_around(t, p.offset).is_some() { self.typed_in_equation = Some(p); }
+        if let Some(at) = pushed { self.typed_dollar_at.push(at); }
         false
     }
 
@@ -3333,9 +3350,13 @@ impl Core {
             return false;
         }
         let shrink = range.len() - EQUATION.len();
-        // #69 is the `$$` pair's own path (a single `$` converts on its
-        // closing delimiter), so the pair typed first makes a display equation.
-        self.make_equation(block, range.clone(), inner, src, true);
+        // #69 is the pair's own path (a single `$` converts on its closing
+        // delimiter): the `$$` pair the user typed first makes a display
+        // equation, a literal `$…$` pair the caret passes through stays
+        // inline, and in a Markdown file both stay inline.
+        let display = !self.markdown && self.typed_dollar_at.contains(&range.start);
+        self.typed_dollar_at.clear();
+        self.make_equation(block, range.clone(), inner, src, display);
         // The selection stays on the characters it was on.
         for p in [&mut self.sel.anchor, &mut self.sel.head] {
             if p.block == block && p.offset >= range.end { p.offset -= shrink; }
@@ -4509,6 +4530,49 @@ mod tests {
         assert!(!c.text_of(b).unwrap().text.contains(EQUATION));
     }
 
+    /// A Markdown file keeps the equations it always had: `$$…$$` typed there
+    /// is an inline equation (a display one would not survive the save), and
+    /// so is one typed into a table cell.
+    #[test]
+    fn markdown_equations_stay_inline() {
+        for text in ["x $$b$$", "x $b$"] {
+            let mut c = doc("<title>T</title><p></p>");
+            let b = id(&c, 1);
+            c.markdown = true;
+            c.sel = Selection::caret(Pos::new(b, 0));
+            typed(&mut c, text);
+            let t = c.text_of(b).unwrap().text.clone();
+            let at = t.rfind(EQUATION).unwrap();
+            let obj = c.object_at(Pos::new(b, at)).unwrap();
+            assert!(obj.display_equation().is_none(), "{text}: {:?}", obj.kind);
+            assert!(obj.equation().is_some(), "{text}");
+        }
+        // #69's pair typed first too.
+        let mut c = doc("<title>T</title><p></p>");
+        let b = id(&c, 1);
+        c.markdown = true;
+        c.sel = Selection::caret(Pos::new(b, 0));
+        typed(&mut c, "ab $$");
+        c.sel = Selection::caret(Pos::new(b, 4));
+        typed(&mut c, "X_t");
+        c.sel = Selection::caret(Pos::new(b, c.text_of(b).unwrap().len()));
+        assert!(c.equation_on_leave());
+        let at = c.text_of(b).unwrap().text.find(EQUATION).unwrap();
+        let obj = c.object_at(Pos::new(b, at)).unwrap();
+        assert!(obj.display_equation().is_none(), "{:?}", obj.kind);
+        assert_eq!(obj.equation(), Some("X_t"));
+        // In a table cell a `$$x$$` save keeps the row on one line.
+        let mut c = doc("<title>T</title><table><tr><td><p></p></td></tr></table>");
+        c.markdown = true;
+        let cell = c.units()[1].id;
+        c.sel = Selection::caret(Pos::new(cell, 0));
+        typed(&mut c, "$$x$$");
+        let at = c.text_of(cell).unwrap().text.find(EQUATION).unwrap();
+        assert!(c.object_at(Pos::new(cell, at)).unwrap().display_equation().is_none());
+        let saved = crate::markdown::write_file(&c.doc, "", None);
+        assert!(saved.contains("$x$") && !saved.contains("$$\n"), "{saved}");
+    }
+
     /// 行内 ↔ 行间 and 自动编号, each written as the `<latex>` attributes.
     #[test]
     fn equation_display_and_numbering() {
@@ -4572,6 +4636,23 @@ mod tests {
         assert!(c.equation_on_leave());
         assert_eq!(c.sel.head.offset, 1);
         assert_eq!(c.equation_source(Pos::new(b, 3)).as_deref(), Some("y"));
+    }
+
+    /// #69 converts only what was typed: a literal `$…$` pair the caret
+    /// passes through stays an inline equation (its own pair decides, and a
+    /// single `$` is inline).
+    #[test]
+    fn a_single_dollar_pair_stays_inline_on_leave() {
+        let mut c = doc("<title>T</title><p>a $x$ b</p>");
+        let b = id(&c, 1);
+        c.sel = Selection::caret(Pos::new(b, 3));
+        typed(&mut c, "y");
+        c.sel = Selection::caret(Pos::new(b, c.text_of(b).unwrap().len()));
+        assert!(c.equation_on_leave());
+        let at = c.text_of(b).unwrap().text.find(EQUATION).unwrap();
+        let obj = c.object_at(Pos::new(b, at)).unwrap();
+        assert!(obj.display_equation().is_none(), "{:?}", obj.kind);
+        assert_eq!(obj.equation(), Some("yx"));
     }
 
     /// What the typed closing `$` leaves alone stays text this way too: an
