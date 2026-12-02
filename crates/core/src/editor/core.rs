@@ -1110,6 +1110,35 @@ impl Core {
         self.insert_object(InlineKind::Equation(src.to_string()))
     }
 
+    /// The offset of the one inline equation in `id` when the paragraph is
+    /// nothing else but whitespace around it. Headings, code, table cells and
+    /// display equations don't count.
+    pub fn lone_inline_equation(&self, id: BlockId) -> Option<usize> {
+        if id == TITLE || self.is_in_table(id) { return None; }
+        let b = self.block(id)?;
+        if !matches!(b.kind, BlockKind::Text) || !b.children.is_empty() { return None; }
+        if b.text.text.trim() != EQUATION { return None; }
+        let offset = b.text.text.find(EQUATION)?;
+        let marks = b.text.spans().find(|(r, _)| r.contains(&offset))?.1;
+        matches!(marks.inline.as_ref().map(|o| &o.kind), Some(InlineKind::Equation(_))).then_some(offset)
+    }
+
+    /// Turn a paragraph that holds only one inline equation into a display
+    /// equation in place (one undo step); the caret goes after it.
+    pub fn convert_inline_equation_to_display(&mut self, id: BlockId) -> Option<Pos> {
+        let offset = self.lone_inline_equation(id)?;
+        let source = self.equation_source(Pos::new(id, offset))?;
+        self.checkpoint(EditKind::Other);
+        self.break_coalescing();
+        let mut text = RichText::default();
+        text.push(EQUATION, Marks { inline: Some(crate::docxml::to_inline(InlineKind::DisplayEquation { source, numbered: false })), ..Marks::default() });
+        self.block_mut(id)?.text = text;
+        let p = Pos::new(id, EQUATION.len());
+        self.sel = Selection::caret(p);
+        self.pending_marks = None;
+        Some(p)
+    }
+
     /// Insert a 行间公式 at the caret; returns its position.
     pub fn insert_display_equation(&mut self, src: &str) -> Option<Pos> {
         self.insert_object(InlineKind::DisplayEquation { source: src.to_string(), numbered: false })
@@ -4653,6 +4682,37 @@ mod tests {
         let obj = c.object_at(Pos::new(b, at)).unwrap();
         assert!(obj.display_equation().is_none(), "{:?}", obj.kind);
         assert_eq!(obj.equation(), Some("yx"));
+    }
+
+    /// 行内公式单独成行 offers a display conversion: detected only on a text
+    /// paragraph that is nothing but one inline equation; converted in place
+    /// as one undo step; headings, mixed text, display equations and table
+    /// cells never offer it.
+    #[test]
+    fn lone_inline_equation_converts_to_display_and_undoes() {
+        let mut c = doc("<title>T</title><p>  <latex>x^2</latex> </p><p>a<latex>b</latex></p><h1><latex>h</latex></h1><p><latex display=\"true\">d</latex></p>");
+        let b = id(&c, 1);
+        assert_eq!(c.text_of(b).unwrap().text, format!("  {EQUATION} "));
+        assert_eq!(c.lone_inline_equation(b), Some(2));
+        let mixed = id(&c, 2);
+        let heading = id(&c, 3);
+        let display = id(&c, 4);
+        assert_eq!(c.lone_inline_equation(mixed), None);
+        assert_eq!(c.lone_inline_equation(heading), None);
+        assert_eq!(c.lone_inline_equation(display), None);
+        let p = c.convert_inline_equation_to_display(b).unwrap();
+        assert_eq!(c.object_at(Pos::new(b, 0)).unwrap().display_equation(), Some(("x^2", false)));
+        assert_eq!(p, Pos::new(b, EQUATION.len()));
+        assert_eq!(c.sel.head, p);
+        assert!(c.undo());
+        assert_eq!(c.text_of(b).unwrap().text, format!("  {EQUATION} "));
+        assert_eq!(c.equation_source(Pos::new(b, 2)).as_deref(), Some("x^2"));
+        assert!(c.redo());
+        assert_eq!(c.object_at(Pos::new(b, 0)).unwrap().display_equation(), Some(("x^2", false)));
+        // A table cell's paragraph offers nothing.
+        let t = doc("<title>T</title><table><tr><td><p><latex>x</latex></p></td></tr></table>");
+        let cell = t.units()[1].id;
+        assert_eq!(t.lone_inline_equation(cell), None);
     }
 
     /// What the typed closing `$` leaves alone stays text this way too: an

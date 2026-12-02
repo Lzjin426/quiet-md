@@ -121,7 +121,7 @@ fn step(c: &mut Core, rng: &mut Rng) -> String {
     }
     let us = c.units();
     let any = |rng: &mut Rng| rng.pick(&us).id;
-    match rng.below(28) {
+    match rng.below(29) {
         0..=2 => {
             let s = *rng.pick(TEXTS);
             c.insert_text(s);
@@ -278,6 +278,16 @@ fn step(c: &mut Core, rng: &mut Rng) -> String {
             format!("equation_on_leave({d:?}) = {}", c.equation_on_leave())
         }
         27 => vim_step(c, rng),
+        28 => {
+            // 行内公式单独成行, converted from the hint's operation.
+            let ids: Vec<_> = us.iter().filter(|u| c.lone_inline_equation(u.id).is_some()).map(|u| u.id).collect();
+            if ids.is_empty() {
+                return "convert_inline_equation_to_display: none".into();
+            }
+            let id = *rng.pick(&ids);
+            c.convert_inline_equation_to_display(id);
+            format!("convert_inline_equation_to_display({id:?})")
+        }
         _ => {
             c.trailing_line();
             "trailing_line".into()

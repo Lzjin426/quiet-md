@@ -490,6 +490,8 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
     ("按 ESC 完成输入", "Bitirmek için Esc tuşuna basın"),
     ("行内公式", "Satır içi formül"),
     ("行间公式", "Satır arası formül"),
+    ("转为行间公式", "Satır arası formüle dönüştür"),
+    ("忽略", "Yoksay"),
     ("无匹配结果", "Eşleşme yok"),
     ("粗体", "Kalın"),
     ("**文本** 空格", "**metin** Boşluk"),

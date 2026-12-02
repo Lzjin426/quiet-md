@@ -493,6 +493,8 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
     ("按 ESC 完成输入", "Appuyez sur Échap pour terminer"),
     ("行内公式", "Formule en ligne"),
     ("行间公式", "Formule hors ligne"),
+    ("转为行间公式", "Convertir en formule hors ligne"),
+    ("忽略", "Ignorer"),
     ("无匹配结果", "Aucune correspondance"),
     ("粗体", "Gras"),
     ("**文本** 空格", "**texte** Espace"),
