@@ -867,6 +867,15 @@ impl Core {
             }
         };
         self.sel = Selection { anchor: fix(self, self.sel.anchor), head: fix(self, self.sel.head) };
+        // A command that happens to take a selection in passing (vim motions) can leave
+        // one end in a table; a history step putting that selection back keeps its head,
+        // as after a block move.
+        if self.block_sel.is_none() && self.cell_sel.is_none() {
+            let scope = |id| us.iter().find(|u| u.id == id).map(|u| u.scope);
+            if scope(self.sel.anchor.block) != scope(self.sel.head.block) {
+                self.sel = Selection::caret(self.sel.head);
+            }
+        }
     }
 
     // ---- primitive mutations (no checkpoint)
@@ -4713,6 +4722,21 @@ mod tests {
         let t = doc("<title>T</title><table><tr><td><p><latex>x</latex></p></td></tr></table>");
         let cell = t.units()[1].id;
         assert_eq!(t.lone_inline_equation(cell), None);
+    }
+
+    /// A command can take a selection in passing whose end is inside a table
+    /// (vim motions do); a checkpoint saves it, and undo must not put the
+    /// crossing selection back: its head stays, as after a block move.
+    #[test]
+    fn undo_keeps_a_restored_selection_in_one_scope() {
+        let mut c = doc("<title>T</title><p>ab</p><table><tr><td><p>cd</p></td></tr></table>");
+        let out = id(&c, 1);
+        let cell = c.units().into_iter().find(|u| u.text && u.scope.is_some()).unwrap().id;
+        c.sel = Selection { anchor: Pos::new(out, 0), head: Pos::new(cell, 0) };
+        c.checkpoint(EditKind::Other);
+        c.doc.blocks[0].text.push("x", Marks::default());
+        assert!(c.undo());
+        assert_eq!(c.sel, Selection::caret(Pos::new(cell, 0)));
     }
 
     /// What the typed closing `$` leaves alone stays text this way too: an
